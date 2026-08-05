@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.log
+server/data/*.db
+server/data/*.db-*
+playwright-report/
+.DS_Store
