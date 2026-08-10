@@ -4,6 +4,7 @@ import { Repository } from "./db.js";
 import { SyncService } from "./sync.js";
 import { createApp } from "./app.js";
 import { isTargetJob, normalizeJob } from "./sources/bytedance.js";
+import { createStaticData, restoreStaticData } from "./static-data.js";
 import type { SourceJob } from "./types.js";
 
 const raw = {
@@ -63,6 +64,24 @@ describe("同步差分", () => {
     expect(result.status).toBe("failed");
     expect(repository.stats().active).toBe(1);
     repository.close();
+  });
+});
+
+describe("静态数据", () => {
+  it("导出公开字段，并可恢复下一次同步所需的基线", async () => {
+    const source = new Repository(":memory:");
+    await new SyncService(source, async () => [job("1"), job("2")]).run("initial");
+    const data = createStaticData(source);
+    expect(data.jobs).toHaveLength(2);
+    expect(JSON.stringify(data)).not.toContain("rawPayload");
+
+    const restored = new Repository(":memory:");
+    restoreStaticData(restored, data);
+    const result = await new SyncService(restored, async () => [job("1"), job("2"), job("3")]).run("scheduled");
+    expect(result).toMatchObject({ status: "success", added: 1 });
+    expect(restored.stats().active).toBe(3);
+    source.close();
+    restored.close();
   });
 });
 

@@ -1,29 +1,29 @@
 import { StrictMode, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { jobQuery } from "./query";
+import {
+  queryStaticJobs,
+  type History,
+  type JobsResult,
+  type StaticData,
+  type Stats,
+  type SyncState,
+} from "./static-data";
 import "./styles.css";
 
-type SyncState = { running: boolean; trigger?: string; startedAt?: string };
-type Stats = {
-  total: number; active: number; todayAdded: number; lastSuccessAt: string | null;
-  lastFailure: { finished_at: string; error: string } | null; sync: SyncState;
-};
-type Job = {
-  sourceJobId: string; code: string | null; title: string; city: string; category: string;
-  businessUnit: string; officialUrl: string; project: string; firstSeenAt: string;
-  active: number; missingCount: number; isNew: number;
-};
-type JobsResult = { items: Job[]; total: number; page: number; pageSize: number; pages: number };
-type History = {
-  runs: Array<{ id: number; trigger: string; started_at: string; status: string; fetched_count: number; added_count: number; error?: string }>;
-  daily: Array<{ date: string; count: number }>;
-};
+const staticMode = import.meta.env.VITE_STATIC_MODE === "true";
+let staticDataPromise: Promise<StaticData> | null = null;
 
 const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(path, init);
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.message ?? "请求失败");
   return payload;
+};
+
+const loadStaticData = () => {
+  staticDataPromise ??= api<StaticData>(`${import.meta.env.BASE_URL}data/jobs.json`);
+  return staticDataPromise;
 };
 
 export const formatTime = (value: string | null) =>
@@ -48,6 +48,13 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   const loadOverview = useCallback(async () => {
+    if (staticMode) {
+      const data = await loadStaticData();
+      setStats({ ...data.stats, sync: { running: false } });
+      setHistory(data.history);
+      setFilters(data.filters);
+      return;
+    }
     const [nextStats, nextHistory, nextFilters] = await Promise.all([
       api<Stats>("/api/stats"), api<History>("/api/history"), api<typeof filters>("/api/filters"),
     ]);
@@ -56,8 +63,11 @@ function App() {
 
   const loadJobs = useCallback(async () => {
     const params = jobQuery({ page, keyword, city, category, date });
-    const next = await api<JobsResult>(`/api/jobs?${params}`);
+    const next = staticMode
+      ? queryStaticJobs(await loadStaticData(), { page, keyword, city, category, date })
+      : await api<JobsResult>(`/api/jobs?${params}`);
     setJobs(next);
+    if (next.page !== page) setPage(next.page);
     globalThis.history.replaceState(null, "", `${location.pathname}?${params}`);
   }, [keyword, city, category, date, page]);
 
@@ -69,7 +79,7 @@ function App() {
   }, [loadOverview, loadJobs]);
 
   useEffect(() => {
-    if (!stats?.sync.running) return;
+    if (staticMode || !stats?.sync.running) return;
     const timer = window.setInterval(async () => {
       const status = await api<SyncState>("/api/sync/current");
       if (!status.running) {
@@ -81,6 +91,10 @@ function App() {
   }, [stats?.sync.running, loadOverview, loadJobs]);
 
   const startSync = async () => {
+    if (staticMode) {
+      location.reload();
+      return;
+    }
     setError("");
     try {
       const result = await api<{ sync: SyncState }>("/api/sync", { method: "POST" });
@@ -99,7 +113,7 @@ function App() {
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href="/" aria-label="届时首页"><span>届时</span><i /></a>
+        <a className="brand" href={import.meta.env.BASE_URL} aria-label="届时首页"><span>届时</span><i /></a>
         <div className="source-note"><span className="live-dot" />数据源：字节跳动招聘官网</div>
       </header>
 
@@ -112,7 +126,7 @@ function App() {
           <p>完整追踪字节跳动 2027 届正式校园招聘。每天两次核验官网全量职位，保留每一次变化。</p>
           <button className="sync-button" onClick={startSync} disabled={stats?.sync.running}>
             <span className={stats?.sync.running ? "spinner" : "arrow"}>{stats?.sync.running ? "" : "↻"}</span>
-            {stats?.sync.running ? "正在检测官网" : "立即检测"}
+            {stats?.sync.running ? "正在检测官网" : staticMode ? "刷新页面" : "立即检测"}
           </button>
         </div>
       </section>
@@ -173,7 +187,7 @@ function App() {
               <span className="outbound">查看官网 <b>↗</b></span>
             </a>
           ))}
-          {empty && <div className="empty"><strong>{keyword || city || category || date ? "没有符合条件的岗位" : "尚无岗位数据"}</strong><p>{keyword || city || category || date ? "试试清除筛选条件。" : "点击“立即检测”从官网建立首份基线。"}</p></div>}
+          {empty && <div className="empty"><strong>{keyword || city || category || date ? "没有符合条件的岗位" : "尚无岗位数据"}</strong><p>{keyword || city || category || date ? "试试清除筛选条件。" : staticMode ? "公开数据暂未生成，请稍后刷新。" : "点击“立即检测”从官网建立首份基线。"}</p></div>}
         </div>
 
         {(jobs?.pages ?? 0) > 1 && <nav className="pagination">

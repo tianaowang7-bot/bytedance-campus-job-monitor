@@ -9,6 +9,9 @@
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
     "test": "npm run test -w server && npm run test -w client",
     "sync": "npm run sync -w server",
+    "export:static": "npm run export:static -w server --",
+    "restore:static": "npm run restore:static -w server --",
+    "build:static": "npm run build:static -w client",
     "start": "npm run start -w server"
   },
   "devDependencies": {
