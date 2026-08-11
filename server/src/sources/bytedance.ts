@@ -134,7 +134,13 @@ export async function fetchByteDanceJobs(): Promise<SourceJob[]> {
   const browser = await chromium.launch({
     executablePath: config.chromePath,
     headless: true,
-    args: ["--disable-blink-features=AutomationControlled"],
+    args: [
+      "--disable-blink-features=AutomationControlled",
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+    ],
   });
   try {
     const context = await browser.newContext({ locale: "zh-CN", timezoneId: config.timezone });
