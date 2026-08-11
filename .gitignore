@@ -5,6 +5,5 @@ dist/
 *.log
 server/data/*.db
 server/data/*.db-*
-client/public/data/jobs.json
 playwright-report/
 .DS_Store

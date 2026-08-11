@@ -54,13 +54,16 @@ jobs:
           fi
 
       - name: Sync official jobs
+        id: sync
+        continue-on-error: true
         run: npm run sync
 
       - name: Export public JSON
+        if: steps.sync.outcome == 'success'
         run: npm run export:static -- client/public/data/jobs.json
 
       - name: Validate public JSON
-        run: node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync('client/public/data/jobs.json'));if(!Array.isArray(d.jobs)||d.jobs.length===0)throw new Error('Refusing to publish an empty snapshot');if(JSON.stringify(d).includes('raw_payload'))throw new Error('Private raw payload leaked');"
+        run: node -e "const fs=require('node:fs');const p='client/public/data/jobs.json';if(!fs.existsSync(p))throw new Error('No successful snapshot is available');const d=JSON.parse(fs.readFileSync(p));if(!Array.isArray(d.jobs)||d.jobs.length===0)throw new Error('Refusing to publish an empty snapshot');if(JSON.stringify(d).includes('raw_payload'))throw new Error('Private raw payload leaked');"
 
       - name: Build static site
         env:
