@@ -22,7 +22,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      DATABASE_PATH: ${{ runner.temp }}/campus-monitor/jobs.db
+      DATABASE_PATH: /tmp/campus-monitor/jobs.db
       CHROME_EXECUTABLE_PATH: /usr/bin/google-chrome
     steps:
       - name: Checkout
